@@ -4,7 +4,7 @@
 
 MTR-CES stands for Multi-Triangle Representation and Complementary Example Selection. The RTIC class and R1 keys remain available for compatibility. Each request selects a single representative triangle for each intent from its registered examples. Two segment searches choose the partners of the nearest example and a joint projection scores the resulting hull. Three is the minimum support allowing a filled triangle. A larger support can give better predictions.
 
-Version 1.1.0 fixes a small-triangle failure in the winner check. Use this version for numerical work. The original v1.0.0 is retained for historical reproduction. A small determinant alone cannot justify using edges only. The old public implementation can report a successful certificate for the wrong fixed-pair winner. Details and scope are in [geometry.md](docs/geometry.md).
+Version 1.2.0 adds the matched fourth-example controls and retains the numerical corrections introduced in 1.1.0. The original v1.0.0 is retained for historical reproduction. A small determinant alone cannot justify using edges only. The old public implementation can report a successful certificate for the wrong fixed-pair winner. Details and scope are in [geometry.md](docs/geometry.md).
 
 This release accompanies the manuscript by Lei Zhang. It contains a vector-based classifier, the matched scoring kernels, tests, aggregate evidence and numerical checks. The code works offline once its dependencies are installed.
 
@@ -13,7 +13,7 @@ This release accompanies the manuscript by Lei Zhang. It contains a vector-based
 Use Python 3.11–3.13 with NumPy. The replay was checked with Python 3.13 and NumPy 2.2.1.
 
 ```sh
-git clone --branch v1.1.0 https://github.com/kavin027/RTIC-R1.git
+git clone --branch v1.2.0 https://github.com/kavin027/RTIC-R1.git
 cd RTIC-R1
 python -m pip install -r requirements.txt
 python -B example.py
@@ -45,6 +45,7 @@ python -B cross/public/verify.py
 python -B analysis/miccs.py
 python -B analysis/compare.py
 python -B analysis/sharpness.py
+python -B four/replay.py
 ```
 
 | Command | What it checks |
@@ -53,6 +54,7 @@ python -B analysis/sharpness.py
 | analysis/miccs.py | MICCS four cells, paired fixes and losses, pooled accuracy, macro recall, intervals and analytic standard error |
 | analysis/compare.py | Six-catalog accuracy comparisons against the three local external adaptations |
 | analysis/sharpness.py | Forty numerical constructions for the fixed-pair theorem, including ties and near equality |
+| four/replay.py | Table 20, four fixed-support readouts, paired counts and stratified intervals |
 
 On the 8,800 MICCS Cap-10 requests the direct difference is 179 correct predictions or 2.03 percentage points. Conditional selection leads by 55 decisions on edges. The gain from adding the triangle interior is therefore larger by 124 signed units, or 1.41 points with a paired 95% interval of [0.80, 2.01]. The calibration of this interval conditions on the registry.
 
@@ -66,6 +68,10 @@ On the 8,800 MICCS Cap-10 requests the direct difference is 179 correct predicti
 ## Reassignment control
 
 Run `python -B binding17/validate.py` for the aggregate Table 11 checks. See [design.md](binding17/design.md) for the frozen exchange procedure. Use `python -B binding17/run.py --inputs INPUTS --out NEW_ROWS` with authorized ordered arrays matching revision/public/inputs.csv and Numba installed. For offline verification of per-request results use the manuscript supplement. Its binding17/replay.py also checks the exact donor permutations. This repository contains the generators, aggregate results and tests only.
+
+## Fourth-example study
+
+[Table 20 and geometry tests](four/README.md) separate replacing a vertex (B4), adding only a fourth share (Line4) and refitting all four shares (H4). T3 is the original MTR-CES classifier. The controls do not modify the public classification API or the domain of the fixed-pair certificate. The manuscript supplement includes anonymous timing and prediction rows.
 
 ## Data scope
 
