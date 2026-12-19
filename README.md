@@ -4,6 +4,8 @@
 
 MTR-CES stands for Multi-Triangle Representation and Complementary Example Selection. The RTIC class and R1 keys remain available for compatibility. Each request selects a single representative triangle for each intent from its registered examples. Two segment searches choose the partners of the nearest example and a joint projection scores the resulting hull. Three is the minimum support allowing a filled triangle. A larger support can give better predictions.
 
+Version 1.4.0 supplies a [coordinate-aware exhaustive reference](search20/README.md), [the fixed-pair selector and readout experiment](cross20/README.md) and [reverse selection for the fourth vertex](checks20/README.md). The original classifier and prespecified comparison remain fixed. The new evidence addresses how to select partners when edge distances are tied. The later E-then-S tie check is an exploratory follow-up.
+
 Version 1.3.0 adds [the first-partner bound](anchor19/README.md), [the fourth-share bound](fourangle19/README.md) and [matched classification contrasts](contrasts19/README.md). These are retrospective analyses on fixed data. They leave the classifier unchanged. The two partner scans and the triangle fit appeared in the [earlier RTIC release](https://github.com/kavin027/RTIC/tree/kais-submission-v3). RTIC-Seq studies stopping a variable-length sequence. Here the classifier selects one triple per class and refits all its weights.
 
 Version 1.2.0 adds the matched fourth-example controls and retains the numerical corrections introduced in 1.1.0. The original v1.0.0 is retained for historical reproduction. A small determinant alone cannot justify using edges only. The old public implementation can report a successful certificate for the wrong fixed-pair winner. Details and scope are in [geometry.md](docs/geometry.md).
@@ -12,13 +14,20 @@ This release accompanies the manuscript by Lei Zhang. It contains a vector-based
 
 ## Quick start
 
-Use Python 3.11–3.13 with NumPy. The replay was checked with Python 3.13 and NumPy 2.2.1.
+Aggregate replay needs only NumPy. The commands below also run synthetic geometry tests, which use Numba and SciPy. They were checked with Python 3.13 and NumPy 2.2.1.
 
 ```sh
-git clone --branch v1.3.0 https://github.com/kavin027/RTIC-R1.git
+git clone --branch v1.4.0 https://github.com/kavin027/RTIC-R1.git
 cd RTIC-R1
-python -m pip install -r requirements.txt
+python -m pip install -r four/requirements.txt
 python -B example.py
+python -B search20/replay.py
+python -B search20/test_search.py
+python -B cross20/replay.py
+python -B cross20/followup.py
+python -B cross20/test_cross.py
+python -B checks20/replay.py
+python -B checks20/test_flat.py
 python -B -m unittest discover -s tests -v
 ```
 
