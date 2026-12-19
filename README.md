@@ -1,8 +1,10 @@
-# RTIC-R1
+# MTR-CES (RTIC-R1 codebase)
 
 **Training-free intent classification with one representative triangle per intent**
 
-RTIC stands for Representative Triangle Intent Classifier. R1 selects one triangle per query and intent. It scans the available labeled examples for each intent. Up to three contribute to the final fit. The winner has the smallest squared Euclidean distance to the selected hull.
+MTR-CES stands for Multi-Triangle Representation and Complementary Example Selection. The RTIC class and R1 keys remain available for compatibility. Each request selects a single representative triangle for each intent from its registered examples. Two segment searches choose the partners of the nearest example and a joint projection scores the resulting hull. Three is the minimum support allowing a filled triangle. A larger support can give better predictions.
+
+Version 1.1.0 fixes a small-triangle failure in the winner check. Use this version for numerical work. The original v1.0.0 is retained for historical reproduction. A small determinant alone cannot justify using edges only. The old public implementation can report a successful certificate for the wrong fixed-pair winner. Details and scope are in [geometry.md](docs/geometry.md).
 
 This release accompanies the manuscript by Lei Zhang. It contains a vector-based classifier, the matched scoring kernels, tests, aggregate evidence and numerical checks. The code works offline once its dependencies are installed.
 
@@ -11,7 +13,7 @@ This release accompanies the manuscript by Lei Zhang. It contains a vector-based
 Use Python 3.11–3.13 with NumPy. The replay was checked with Python 3.13 and NumPy 2.2.1.
 
 ```sh
-git clone --branch v1.0.0 https://github.com/kavin027/RTIC-R1.git
+git clone --branch v1.1.0 https://github.com/kavin027/RTIC-R1.git
 cd RTIC-R1
 python -m pip install -r requirements.txt
 python -B example.py
@@ -56,10 +58,14 @@ On the 8,800 MICCS Cap-10 requests the direct difference is 179 correct predicti
 
 ## From paper to code
 
-* [Public interface](rtic/__init__.py) calls [the original scoring function](cross/public/readouts.py) with mode 4. It searches all registered examples. A residual inner-product heuristic sometimes called G1 in earlier work is a different control.
+* [Public interface](rtic/__init__.py) calls [the corrected scoring function](cross/public/readouts.py) with mode 4. It searches all registered examples. A residual inner-product heuristic sometimes called G1 in earlier work is a different control.
 * [Matched kernels](revision/public/kernels.py) return scores for two selectors and three fitting regions. Use `model.compare(q)` for a readable dictionary. `NE` and `RE` use edges, `NS` and `RS` use sequential fitting, `NT` and `RT` use filled triangles. N takes the three nearest examples and R uses conditional segment searches.
 * `model.certificate(q)` returns a winner, a sufficient check and an adjusted margin. A pass concerns exhaustive third-point completion for the **same first pair**. It cannot certify the true label or agreement with unrestricted search. See [numerical implementation](docs/geometry.md).
 * [Study protocol and limitations](docs/protocol.md) describes budgets, encoders, controls, resampling and timing. The aggregate replay runs without the original data. Independent re-encoding and hardware timing require source corpora and hardware. Full offline audits and figure inputs are documented in the manuscript supplement.
+
+## Reassignment control
+
+Run `python -B binding17/validate.py` for the aggregate Table 11 checks. See [design.md](binding17/design.md) for the frozen exchange procedure. Use `python -B binding17/run.py --inputs INPUTS --out NEW_ROWS` with authorized ordered arrays matching revision/public/inputs.csv and Numba installed. For offline verification of per-request results use the manuscript supplement. Its binding17/replay.py also checks the exact donor permutations. This repository contains the generators, aggregate results and tests only.
 
 ## Data scope
 

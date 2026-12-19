@@ -1,6 +1,6 @@
 """Single-core, per-request benchmark and verification for fixed-pair completion.
 Inputs are separate, locally held ordered float64 arrays. Archive root must include
-cross/public and revision/{public,numerical}. No encoder or label is called by a route.
+cross/public and revision/public. No encoder or label is called by a route.
 """
 from pathlib import Path
 import argparse, csv, hashlib, json, os, platform, sys, time
@@ -8,18 +8,20 @@ for env in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMBA_NUM_THREADS',
             'OMP_NUM_THREADS','NUMEXPR_NUM_THREADS','BLIS_NUM_THREADS'):
     os.environ[env]='1'
 import numpy as np
-import psutil, numba
-from numba import njit
-from threadpoolctl import threadpool_info, threadpool_limits
+# Numerical routes and regression tests need only NumPy. Timing still
+# requires the complete pinned benchmark environment.
+try:
+    import psutil, numba
+    from threadpoolctl import threadpool_info, threadpool_limits
+except ImportError:
+    psutil=None
 
 HERE=Path(__file__).resolve().parent
 ROOT=next(p for p in HERE.parents if (p/'revision/public/kernels.py').exists())
-sys.path[:0]=[str(ROOT/'revision'/m) for m in ('public','numerical')]
-from kernels import prep, route, segment, face
-from reference import _triple
+sys.path.insert(0,str(ROOT/'revision/public'))
+from kernels import njit, prep, route, segment, face, guarded, coordinate_scores, GUARD
 
 # Empirical numerical guards for unit-scale inputs. No formal roundoff bound.
-GUARD=1e-12
 MARGIN=1e-10
 CLOCK=time.perf_counter_ns
 @njit
@@ -45,8 +47,8 @@ def completion(d,L,x,q,a,b,R,t,v):
     det=A*B-cross*cross
     D=(1.-t)*B+t*C-t*(1.-t)*A
     h=.5*(R+D-d[v])
-    if min(A,B,C,D,det)<=GUARD:
-        return min(R,_triple(x,q,a,b,v)[2]),3
+    if D<=GUARD or guarded(A,B,C):
+        return coordinate_scores(x,q,a,b,v)[2],3
     if abs(h)<=GUARD or t<=GUARD or t>.5+GUARD:
         return min(R,face(d,L,a,b,v)),4
     if h<0.:
@@ -72,7 +74,7 @@ def direct(d,cuts,off,tables,x,q):
         dx=d[lo:hi]
         X=x[lo:hi]
         a,b,R,t=pair(dx,L)
-        cost=np.inf
+        cost=dx[0] if n==1 else R if n==2 else np.inf
         for v in range(n):
             if v!=a and v!=b:
                 score,_=completion(dx,L,X,q,a,b,R,t,v)
@@ -83,9 +85,9 @@ def direct(d,cuts,off,tables,x,q):
 def serve(method,x,q,cuts,off,L):
     d=2.-2.*(x@q)
     if method==0:
-        return route(d,cuts,off,L,0)[0],0,0.
+        return route(d,cuts,off,L,0,x,q)[0],0,0.
     if method==1:
-        y,gap=route(d,cuts,off,L,2)
+        y,gap=route(d,cuts,off,L,2,x,q)
         if gap>MARGIN:
             return y,0,gap
         start=CLOCK()
@@ -136,6 +138,8 @@ def panels():
             yield h['task']+'-'+h['budget'],h
 
 def run(inputs,out,cpu):
+    if psutil is None:
+        raise RuntimeError("Install numba, psutil and threadpoolctl for timings")
     psutil.Process().cpu_affinity([cpu])
     out.mkdir(parents=True,exist_ok=True)
     with threadpool_limits(limits=1):

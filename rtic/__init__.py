@@ -50,13 +50,13 @@ class RTIC:
         if q.size != self.dim:
             raise ValueError("Mismatched dimensions")
         for c, (x, L) in self._data.items():
-            yield c, np.ascontiguousarray(2. - 2. * (x @ q)), L
+            yield c, np.ascontiguousarray(2. - 2. * (x @ q)), L, x, q
 
     def classify(self, query):
         """Algorithm 1. Scores are squared distances on normalized inputs."""
         scores, vertices = {}, {}
-        for c, d, L in self._classes(query):
-            dist, i, j, k = choose(d, L, 4)
+        for c, d, L, x, q in self._classes(query):
+            dist, i, j, k = choose(d, L, 4, 6, x, q)
             scores[c] = float(dist)
             vertices[c] = tuple(int(t) for t in (i, j, k) if t >= 0)
         return Decision(min(scores, key=scores.get), scores, vertices)
@@ -64,9 +64,9 @@ class RTIC:
     def compare(self, query):
         """Return per-class scores from each matched variant."""
         scores = {key:{} for key in ('NE','NS','NT','RE','RS','RT')}
-        for c, d, L in self._classes(query):
+        for c, d, L, x, q in self._classes(query):
             for prefix, mode, size in [('N',0,3), ('R',2,len(d))]:
-                boundary, line, filled, _, _ = scan(d,L,mode,size,False)
+                boundary, line, filled, _, _ = scan(d,L,mode,size,False,x,q)
                 for suffix, val in zip('EST', (boundary,line,filled)):
                     scores[prefix+suffix][c] = float(val)
         return scores
@@ -74,9 +74,11 @@ class RTIC:
     def certificate(self, query):
         """Sufficient test for agreement with C. Inconclusive returns False."""
         scores, bounds = {}, {}
-        for c, d, L in self._classes(query):
-            _, _, scores[c], bounds[c], _ = scan(d, L, 2, len(d), True)
+        for c, d, L, x, q in self._classes(query):
+            _, _, scores[c], bounds[c], _ = scan(d, L, 2, len(d), True, x, q)
         winner = min(scores, key=scores.get)
+        if any(not np.isfinite(scores[c]) or not np.isfinite(bounds[c]) for c in scores):
+            return winner, False, -np.inf
         margin = min((scores[c]-scores[winner]-bounds[c]
                       for c in scores if c != winner), default=np.inf)
         return winner, bool(margin > 1e-10), float(margin)
