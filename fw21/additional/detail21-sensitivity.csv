@@ -1,0 +1,7 @@
+against,contrast,net,sensitive,current_zero,min_adversarial_edits
+N,direct,179,1297,546,90
+N,interaction,124,1306,573,55
+N,own_filling,286,1125,519,143
+F,direct,55,387,162,28
+F,interaction,18,459,196,8
+F,own_filling,286,1125,519,143

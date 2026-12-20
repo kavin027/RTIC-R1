@@ -1,8 +1,12 @@
 # MTR-CES (RTIC-R1 codebase)
 
-**Training-free intent classification with one representative triangle per intent**
+**Complementary Example Selection for Multi-Triangle Intent Classification with Frozen Encoders**
 
 MTR-CES stands for Multi-Triangle Representation and Complementary Example Selection. The RTIC class and R1 keys remain available for compatibility. Each request selects a single representative triangle for each intent from its registered examples. Two segment searches choose the partners of the nearest example and a joint projection scores the resulting hull. Three is the minimum support allowing a filled triangle. A larger support can give better predictions.
+
+Version 1.5.0 adds [three selectors crossed with three readouts](fw21/README.md). It reconstructs the two actual Frank–Wolfe trials for each class and keeps the chosen support fixed when comparing edges, sequential interpolation and joint projection. A second implementation checks every score in coordinates. The [grouped replay](fw21/replay.py) verifies the classification and risk comparisons, including paired intervals, without model weights or text. The new comparisons are retrospective. The classifier is unchanged.
+
+The [order check](order21/README.md) interchanges the last two vertices only after selection. [Supplementary summaries](fw21/additional/README.md) cover per-class outcomes, the roles of competing classes and exposure to reassignment.
 
 Version 1.4.0 supplies a [coordinate-aware exhaustive reference](search20/README.md), [the fixed-pair selector and readout experiment](cross20/README.md) and [reverse selection for the fourth vertex](checks20/README.md). The original classifier and prespecified comparison remain fixed. The new evidence addresses how to select partners when edge distances are tied. The later E-then-S tie check is an exploratory follow-up.
 
@@ -14,13 +18,18 @@ This release accompanies the manuscript by Lei Zhang. It contains a vector-based
 
 ## Quick start
 
-Aggregate replay needs only NumPy. The commands below also run synthetic geometry tests, which use Numba and SciPy. They were checked with Python 3.13 and NumPy 2.2.1.
+The basic classifier needs only NumPy. The nine-cell replay also uses pandas. The commands below also run synthetic geometry tests, which use Numba and SciPy. They were checked with Python 3.13 and NumPy 2.2.1.
 
 ```sh
-git clone --branch v1.4.0 https://github.com/kavin027/RTIC-R1.git
+git clone --branch v1.5.0 https://github.com/kavin027/RTIC-R1.git
 cd RTIC-R1
-python -m pip install -r four/requirements.txt
+python -m pip install -r four/requirements.txt -r fw21/requirements.txt
 python -B example.py
+python -B fw21/replay.py
+python -B fw21/ledger.py
+python -B fw21/ties.py
+python -B order21/run.py
+python -B fw21/test_paths.py
 python -B search20/replay.py
 python -B search20/test_search.py
 python -B cross20/replay.py
@@ -68,12 +77,15 @@ python -B contrasts19/replay.py
 | analysis/miccs.py | MICCS four cells, paired fixes and losses, pooled accuracy, macro recall, intervals and analytic standard error |
 | analysis/compare.py | Six-catalog accuracy comparisons against the three local external adaptations |
 | analysis/sharpness.py | Forty numerical constructions for the fixed-pair theorem, including ties and near equality |
-| four/replay.py | Table 20, four fixed-support readouts, paired counts and stratified intervals |
+| four/replay.py | Four fixed-support readouts, paired counts and stratified intervals |
 
 On the 8,800 MICCS Cap-10 requests the direct difference is 179 correct predictions or 2.03 percentage points. Conditional selection leads by 55 decisions on edges. The gain from adding the triangle interior is therefore larger by 124 signed units, or 1.41 points with a paired 95% interval of [0.80, 2.01]. The calibration of this interval conditions on the registry.
 
+On the same MICCS Cap-10 requests, joint fitting of the Frank–Wolfe support narrows the difference to 55 correct decisions. The interaction falls to 18 signed units (0.20 points, paired 95% interval [−0.16, 0.58]). Differences between completed classifiers and interactions answer different questions. The [full grid](fw21/README.md) separates them for both budgets.
+
 ## From paper to code
 
+* [Nine-cell study](fw21/score.py) computes all three readouts on the nearest, Frank–Wolfe and CES supports. [Aggregate files](fw21/README.md) identify results by comparison name. Table numbers in older subdirectories refer to historical drafts.
 * [Public interface](rtic/__init__.py) calls [the corrected scoring function](cross/public/readouts.py) with mode 4. It searches all registered examples. A residual inner-product heuristic sometimes called G1 in earlier work is a different control.
 * [Matched kernels](revision/public/kernels.py) return scores for two selectors and three fitting regions. Use `model.compare(q)` for a readable dictionary. `NE` and `RE` use edges, `NS` and `RS` use sequential fitting, `NT` and `RT` use filled triangles. N takes the three nearest examples and R uses conditional segment searches.
 * `model.certificate(q)` returns a winner, a sufficient check and an adjusted margin. A pass concerns exhaustive third-point completion for the **same first pair**. It cannot certify the true label or agreement with unrestricted search. See [numerical implementation](docs/geometry.md).
@@ -81,11 +93,11 @@ On the 8,800 MICCS Cap-10 requests the direct difference is 179 correct predicti
 
 ## Reassignment control
 
-Run `python -B binding17/validate.py` for the aggregate Table 11 checks. See [design.md](binding17/design.md) for the frozen exchange procedure. Use `python -B binding17/run.py --inputs INPUTS --out NEW_ROWS` with authorized ordered arrays matching revision/public/inputs.csv and Numba installed. For offline verification of per-request results use the manuscript supplement. Its binding17/replay.py also checks the exact donor permutations. This repository contains the generators, aggregate results and tests only.
+Run `python -B binding17/validate.py` for the aggregate reassignment checks. See [design.md](binding17/design.md) for the frozen exchange procedure. Use `python -B binding17/run.py --inputs INPUTS --out NEW_ROWS` with authorized ordered arrays matching revision/public/inputs.csv and Numba installed. For offline verification of per-request results use the manuscript supplement. Its binding17/replay.py also checks the exact donor permutations. This repository contains the generators, aggregate results and tests only.
 
 ## Fourth-example study
 
-[Table 20 and geometry tests](four/README.md) separate replacing a vertex (B4), adding only a fourth share (Line4) and refitting all four shares (H4). T3 is the original MTR-CES classifier. The controls do not modify the public classification API or the domain of the fixed-pair certificate. The manuscript supplement includes anonymous timing and prediction rows.
+[Fourth-example contrasts and geometry tests](four/README.md) separate replacing a vertex (B4), adding only a fourth share (Line4) and refitting all four shares (H4). T3 is the original MTR-CES classifier. The controls do not modify the public classification API or the domain of the fixed-pair certificate. The manuscript supplement includes anonymous timing and prediction rows.
 
 ## Data scope
 
